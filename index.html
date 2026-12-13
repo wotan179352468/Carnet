@@ -40,6 +40,10 @@ article{display:flex;gap:14px;background:var(--card);border-radius:18px;padding:
 progress{width:100%;height:8px;accent-color:var(--acc)}
 article button{padding:3px 10px;font-size:.85rem}
 .foot{margin-top:28px}
+article{cursor:pointer}
+dialog{width:min(420px,92vw);max-height:85vh;overflow-y:auto;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);padding:16px}
+dialog::backdrop{background:#0008}
+.ep{display:flex;justify-content:space-between;align-items:center;margin:6px 0}
 .info p{margin:0;font-size:.85rem}
 .tags{display:flex;flex-wrap:wrap;gap:4px}
 .tags span{font-size:.75rem;border:1px solid var(--line);border-radius:99px;padding:0 8px}
@@ -66,6 +70,7 @@ article button{padding:3px 10px;font-size:.85rem}
 <div id="list"></div>
 <div class="row foot"><button id="export">Sauvegarder mon carnet</button><label class="btn">Restaurer une sauvegarde<input id="import" type="file" accept=".json" hidden></label></div>
 </main>
+<dialog id="eps" aria-labelledby="epTitle"><h2 id="epTitle"></h2><p id="avg" role="status"></p><div id="epList"></div><button type="button" id="close" class="main">Fermer</button></dialog>
 <script>
 const $=id=>document.getElementById(id), KEY='carnet-anime';
 const fields=['title','status','score','seen','total','note'];
@@ -106,7 +111,7 @@ $('f').onsubmit=async e=>{
   e.preventDefault();
   const d={};fields.forEach(k=>d[k]=$(k).value.trim());
   if(!d.title)return;
-  d.at=Date.now();d.img=cover;d.info=meta;
+  d.at=Date.now();d.img=cover;d.info=meta;d.eps=items[editing]?.eps||{};
   const id=editing||'a'+d.at.toString(36)+Math.random().toString(36).slice(2,6);
   items[id]=d;reset();store();
   if(!d.info)complete(id);
@@ -127,9 +132,40 @@ function sheet(box,i){
   if(pub)box.append(el('p',pub));
   if(Array.isArray(i.genres)){const t=el('div',null,'tags');t.append(...i.genres.map(g=>el('span',g)));box.append(t)}
 }
+const fmt=v=>String(Math.round(v*10)/10).replace('.',',');
+function note(a){
+  const v=Object.values(a.eps||{}).map(Number);
+  if(v.length)return v.reduce((x,y)=>x+y,0)/v.length;
+  return a.score===''?null:+a.score;
+}
+function average(a){
+  const n=Object.keys(a.eps||{}).length;
+  $('avg').textContent=n?'Moyenne : '+fmt(note(a))+'/10 ('+n+(n>1?' épisodes notés)':' épisode noté)'):'Choisis une note pour chaque épisode vu.';
+}
+function openEps(id){
+  const a=items[id];
+  $('epTitle').textContent=a.title;average(a);
+  const count=Math.min(+a.total||Math.max((+a.seen||0)+1,12),2000);
+  $('epList').replaceChildren(...Array.from({length:count},(_,i)=>{
+    const n=i+1,row=el('label','Épisode '+n,'ep'),sel=el('select');
+    for(const v of ['',10,9,8,7,6,5,4,3,2,1,0]){const o=el('option',v===''?'–':v+'/10');o.value=v;sel.append(o)}
+    sel.value=a.eps?.[n]??'';
+    sel.onchange=()=>{
+      const x=items[id],eps={...x.eps};
+      if(sel.value==='')delete eps[n];else{
+        eps[n]=+sel.value;
+        if(n>(+x.seen||0)){x.seen=String(n);x.status=x.total&&n>=+x.total?'Terminé':'En cours'}
+      }
+      x.eps=eps;store();average(x);
+    };
+    row.append(sel);return row;
+  }));
+  $('eps').showModal();
+}
+$('close').onclick=()=>$('eps').close();
 function render(){
   const all=Object.entries(items),list=all.map(x=>x[1]);
-  const notes=list.filter(a=>a.score!=='').map(a=>+a.score);
+  const notes=list.map(note).filter(v=>v!==null);
   $('stats').replaceChildren(...[[list.length,'anime'],[list.reduce((s,a)=>s+(+a.seen||0),0),'épisodes vus'],
     [notes.length?(notes.reduce((a,b)=>a+b,0)/notes.length).toFixed(1).replace('.',','):'–','note moyenne']]
     .map(([v,l])=>{const d=el('div',l);d.prepend(el('b',v));return d}));
@@ -138,17 +174,19 @@ function render(){
     const b=button(s+' ('+n+')',()=>{filter=s;render()});b.setAttribute('aria-pressed',s===filter);return b}));
   const q=norm($('q').value),by=$('sort').value;
   const shown=all.filter(([,a])=>(filter==='Tous'||a.status===filter)&&norm(a.title).includes(q))
-    .sort(([,a],[,b])=>by==='title'?a.title.localeCompare(b.title,'fr'):by==='score'?(b.score||-1)-(a.score||-1):b.at-a.at);
+    .sort(([,a],[,b])=>by==='title'?a.title.localeCompare(b.title,'fr'):by==='score'?(note(b)??-1)-(note(a)??-1):b.at-a.at);
   $('list').replaceChildren(...shown.map(([id,a])=>{
     const card=el('article'),info=el('div',null,'info'),acts=el('div',null,'row');
     card.append(a.img&&a.img.startsWith('https://')?image(a.img,'cover'):el('div',a.title[0],'cover'),info);
     info.append(el('h2',a.title));sheet(info,a.info);info.append(el('p',a.status+', épisode '+(a.seen||0)+(a.total?' sur '+a.total:'')));
-    if(a.score!=='')info.append(el('span','Ma note : '+a.score.replace('.',',')+'/10','score'));
+    if(note(a)!==null)info.append(el('span','Ma note : '+fmt(note(a))+'/10','score'));
     if(a.total){const p=el('progress');p.max=+a.total;p.value=+a.seen||0;info.append(p)}
     if(a.note)info.append(el('p',a.note));
     if(a.status!=='Terminé')acts.append(button('+1 épisode',()=>{
       let n=(+a.seen||0)+1;if(a.total)n=Math.min(n,+a.total);
       items[id]={...a,seen:String(n),status:a.total&&n>=+a.total?'Terminé':'En cours'};store()}));
+    card.onclick=e=>{if(!e.target.closest('button'))openEps(id)};
+    acts.append(button('Noter les épisodes',()=>openEps(id)));
     acts.append(button('Modifier',()=>{
       stop();editing=id;cover=a.img||'';meta=a.info||null;fields.forEach(k=>$(k).value=a[k]);
       $('panel').open=true;$('sum').textContent='Modifier un anime';$('save').textContent='Enregistrer';$('panel').scrollIntoView()}));
@@ -165,7 +203,7 @@ $('import').onchange=async e=>{
     const data=JSON.parse(await e.target.files[0].text());
     for(const [id,a] of Object.entries(data)){
       if(!a||typeof a.title!=='string')continue;
-      const c={at:+a.at||Date.now(),img:String(a.img||''),info:a.info&&typeof a.info==='object'?a.info:null};fields.forEach(k=>c[k]=String(a[k]??''));items[id]=c;
+      const c={at:+a.at||Date.now(),img:String(a.img||''),info:a.info&&typeof a.info==='object'?a.info:null,eps:Object.fromEntries(Object.entries(a.eps||{}).filter(([k,v])=>Number.isFinite(v)&&v>=0&&v<=10))};fields.forEach(k=>c[k]=String(a[k]??''));items[id]=c;
     }
     store();$('msg').textContent='Sauvegarde restaurée.';
   }catch(x){$('msg').textContent='Ce fichier n’est pas une sauvegarde valide.'}
