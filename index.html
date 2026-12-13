@@ -99,7 +99,7 @@ h3{font-size:1.25rem;margin:20px 0 8px}
 <section id="v-home"><div id="resumeBox"><h3>Reprendre</h3><div id="resume"></div></div><h3>Ma liste</h3><div class="row tools"><input id="q" type="search" placeholder="Chercher dans mon carnet" aria-label="Chercher dans mon carnet">
 <select id="sort" aria-label="Trier"><option value="at">Récents</option><option value="score">Mieux notés</option><option value="title">De A à Z</option></select></div><div class="row tools" id="tabs"></div><div id="list"></div></section>
 <section id="v-disc" hidden><details id="disc"><summary>Découvrir des anime</summary>
-<div class="row tools" id="dtags"></div><p id="dmsg" role="status"></p><div id="recs"></div></details></section>
+<div class="row tools" id="dtags"></div><p id="dmsg" role="status"></p><div id="recs"></div><div id="more" style="height:1px"></div><button type="button" id="retry" hidden>Réessayer</button></details></section>
 <section id="v-add" hidden><details id="panel"><summary id="sum">Ajouter un anime</summary>
 <form id="f">
 <div class="wide"><label>Titre<input id="title" required maxlength="150" autocomplete="off"></label><div id="sug"></div></div>
@@ -331,7 +331,7 @@ $('import').onchange=async e=>{
   }catch(x){$('msg').textContent='Ce fichier n’est pas une sauvegarde valide.'}
   e.target.value='';
 };
-let choice='', ticket=0;
+let choice='', ticket=0, nextPage=0, busy=false;
 function taste(){
   const w={};
   Object.values(items).sort((a,b)=>b.at-a.at).forEach((a,i)=>{
@@ -342,15 +342,15 @@ function taste(){
   return w;
 }
 async function discover(g,page=1){
-  choice=g;const n=++ticket,w=taste();
+  choice=g;const n=++ticket,w=taste();busy=true;nextPage=0;$('retry').hidden=true;
   [...$('dtags').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===g));
   const top=Object.keys(w).filter(k=>w[k]>0).sort((a,b)=>w[b]-w[a]).slice(0,3);
-  $('recs').replaceChildren();
+  if(page===1)$('recs').replaceChildren();
   if(!g&&!top.length){$('dmsg').textContent='Note quelques anime avec une fiche pour avoir des propositions, ou choisis un genre.';return}
-  $('dmsg').textContent='Recherche…';
+  $('dmsg').textContent='Chargement…';
   try{
     const r=await fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({query:'query($g:[String],$p:Int){Page(page:$p,perPage:50){pageInfo{hasNextPage} media(genre_in:$g,type:ANIME,isAdult:false,sort:POPULARITY_DESC){title{romaji english native}synonyms episodes duration averageScore genres studios(isMain:true){nodes{name}} staff(sort:RELEVANCE,perPage:8){edges{role node{name{full}}}} rankings{rank type allTime} coverImage{large}}}}',variables:{g:g?[g]:top,p:page}})});
+      body:JSON.stringify({query:'query($g:[String],$p:Int){Page(page:$p,perPage:50){pageInfo{hasNextPage} media(genre_in:$g,type:ANIME,isAdult:false,sort:POPULARITY_DESC){title{romaji english native}synonyms episodes duration averageScore genres studios(isMain:true){nodes{name}} staff(sort:RELEVANCE,perPage:8){edges{role node{name{full}}}} rankings{rank type allTime} coverImage{large}}}}',variables:{g:g==='all'?undefined:g?[g]:top,p:page}})});
     if(!r.ok)throw 0;
     const data=(await r.json()).data.Page, media=data.media;
     if(n!==ticket)return;
@@ -359,8 +359,8 @@ async function discover(g,page=1){
     const best=Math.max(1,...Object.values(w));
     let list=media.filter(m=>![...Object.values(m.title),...m.synonyms].some(t=>t&&owned.has(norm(t))));
     if(!g)list.sort((a,b)=>(fit(b)/best+(b.averageScore||0)/100)-(fit(a)/best+(a.averageScore||0)/100));
-    $('dmsg').textContent=!list.length?'Rien de nouveau à proposer ici.':g?'Les plus populaires : '+(FR[g]||g):'D’après tes notes et ce que tu as ajouté ou modifié récemment : '+top.map(x=>FR[x]||x).join(', ');
-    const paint=()=>{$('recs').replaceChildren(...list.map(m=>{
+    $('dmsg').textContent=g==='all'?'Tous les anime, les plus populaires d’abord':g?'Les plus populaires : '+(FR[g]||g):'D’après tes notes et ce que tu as ajouté ou modifié récemment : '+top.map(x=>FR[x]||x).join(', ');
+    const paint=()=>{$('recs').append(...list.map(m=>{
       const title=m.title.english||m.title.romaji, card=el('article'), info=el('div',null,'info');
       const i={native:m.title.native||'',author:author(m),studio:m.studios.nodes.map(x=>x.name).join(', '),episodes:m.episodes,duration:m.duration,
         score:m.averageScore,rank:(m.rankings.find(x=>x.type==='POPULAR'&&x.allTime)||{}).rank,genres:m.genres};
@@ -372,10 +372,16 @@ async function discover(g,page=1){
     }));
     };
     paint();
-  }catch(e){if(n===ticket)$('dmsg').textContent='Impossible de joindre AniList. Touche le tag pour réessayer.'}
+    busy=false;nextPage=data.pageInfo.hasNextPage?page+1:0;
+    watch();
+  }catch(e){if(n===ticket){$('dmsg').textContent='Impossible de charger la suite pour le moment.';$('retry').hidden=false;$('retry').onclick=()=>discover(g,page)}}
 }
-$('dtags').append(...['','Action','Adventure','Comedy','Drama','Fantasy','Romance','Slice of Life','Sci-Fi','Supernatural','Mystery','Horror','Sports','Psychological','Thriller','Mecha','Music'].map(g=>{
-  const b=button(g?FR[g]:'Pour toi',()=>discover(g));b.dataset.g=g;return b}));
+function watch(){
+  if(!busy&&nextPage&&!$('v-disc').hidden&&$('more').getBoundingClientRect().top<innerHeight+800)discover(choice,nextPage);
+}
+addEventListener('scroll',watch,{passive:true});
+$('dtags').append(...['','all','Action','Adventure','Comedy','Drama','Fantasy','Romance','Slice of Life','Sci-Fi','Supernatural','Mystery','Horror','Sports','Psychological','Thriller','Mecha','Music'].map(g=>{
+  const b=button(g==='all'?'Tous':g?FR[g]:'Pour toi',()=>discover(g));b.dataset.g=g;return b}));
 function go(v){
   for(const x of ['home','disc','add','profile'])$('v-'+x).hidden=x!==v;
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v?'page':'false'));
