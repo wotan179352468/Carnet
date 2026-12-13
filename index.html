@@ -40,6 +40,12 @@ article{display:flex;gap:14px;background:var(--card);border-radius:18px;padding:
 progress{width:100%;height:8px;accent-color:var(--acc)}
 article button{padding:3px 10px;font-size:.85rem}
 .foot{margin-top:28px}
+#disc{margin-top:10px}
+#recs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:12px;margin-top:10px}
+#recs article{cursor:auto}
+.st{position:relative;display:inline-block;color:var(--line);white-space:nowrap;line-height:1.2}
+.st::after{content:attr(data-s);position:absolute;left:0;top:0;width:var(--f);overflow:hidden;color:var(--acc)}
+.stars button{border:0;background:none;padding:2px 3px;font-size:1.7rem}
 article{cursor:pointer}
 dialog{width:min(420px,92vw);max-height:85vh;overflow-y:auto;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);padding:16px}
 dialog::backdrop{background:#0008}
@@ -57,14 +63,17 @@ dialog::backdrop{background:#0008}
 <form id="f">
 <div class="wide"><label>Titre<input id="title" required maxlength="150" autocomplete="off"></label><div id="sug"></div></div>
 <label>Statut<select id="status"><option>En cours</option><option>À voir</option><option>Terminé</option><option>Abandonné</option></select></label>
-<label>Note sur 10<input id="score" type="number" min="0" max="10" step="0.5"></label>
+<div><label>Ma note</label><div id="pick"></div><input id="score" type="hidden"></div>
 <label>Épisodes vus<input id="seen" type="number" min="0"></label>
 <label>Épisodes au total<input id="total" type="number" min="1"></label>
 <label class="wide">Mon avis<textarea id="note" rows="2" maxlength="2000"></textarea></label>
 <div class="row wide"><button class="main" id="save">Ajouter</button><button type="button" id="cancel">Annuler</button></div>
 </form></details>
+<details id="disc"><summary>Découvrir des anime</summary>
+<div class="row tools" id="dtags"></div><p id="dmsg" role="status"></p><div id="recs"></div></details>
 <p id="msg" role="status"></p>
 <div class="row tools" id="filters"></div>
+<div class="row tools" id="genres" aria-label="Filtrer par genre"></div>
 <div class="row tools"><input id="q" type="search" placeholder="Chercher dans mon carnet" aria-label="Chercher dans mon carnet">
 <select id="sort" aria-label="Trier"><option value="at">Récents</option><option value="score">Mieux notés</option><option value="title">De A à Z</option></select></div>
 <div id="list"></div>
@@ -105,7 +114,7 @@ $('title').oninput=()=>{
   show(mine);
   timer=setTimeout(async()=>{try{const found=await search(text);if(n===seq)show(found.length?found:mine)}catch(e){}},500);
 };
-function reset(){stop();editing=null;cover='';meta=null;$('f').reset();$('panel').open=false;$('sum').textContent='Ajouter un anime';$('save').textContent='Ajouter'}
+function reset(){stop();editing=null;cover='';meta=null;$('f').reset();$('score').value='';drawPick();$('panel').open=false;$('sum').textContent='Ajouter un anime';$('save').textContent='Ajouter'}
 $('cancel').onclick=reset;
 $('f').onsubmit=async e=>{
   e.preventDefault();
@@ -130,7 +139,7 @@ function sheet(box,i){
   if(line)box.append(el('p',line));
   const pub=[i.score&&'Public : '+(i.score/10).toFixed(1).replace('.',',')+'/10',i.rank&&'#'+i.rank+' populaire'].filter(Boolean).join(' · ');
   if(pub)box.append(el('p',pub));
-  if(Array.isArray(i.genres)){const t=el('div',null,'tags');t.append(...i.genres.map(g=>el('span',g)));box.append(t)}
+  if(Array.isArray(i.genres)){const t=el('div',null,'tags');t.append(...i.genres.map(g=>el('span',FR[g]||g)));box.append(t)}
 }
 const fmt=v=>String(Math.round(v*10)/10).replace('.',',');
 function note(a){
@@ -140,46 +149,60 @@ function note(a){
 }
 function average(a){
   const n=Object.keys(a.eps||{}).length;
-  $('avg').textContent=n?'Moyenne : '+fmt(note(a))+'/10 ('+n+(n>1?' épisodes notés)':' épisode noté)'):'Choisis une note pour chaque épisode vu.';
+  $('avg').textContent=n?'Moyenne : '+fmt(note(a)/2)+'/5 étoiles ('+n+(n>1?' épisodes notés)':' épisode noté)'):'Touche une étoile. Retouche-la pour une demi-étoile, puis pour effacer.';
 }
 function openEps(id){
   const a=items[id];
   $('epTitle').textContent=a.title;average(a);
   const count=Math.min(+a.total||Math.max((+a.seen||0)+1,12),2000);
   $('epList').replaceChildren(...Array.from({length:count},(_,i)=>{
-    const n=i+1,row=el('label','Épisode '+n,'ep'),sel=el('select');
-    for(const v of ['',10,9,8,7,6,5,4,3,2,1,0]){const o=el('option',v===''?'–':v+'/10');o.value=v;sel.append(o)}
-    sel.value=a.eps?.[n]??'';
-    sel.onchange=()=>{
+    const n=i+1,row=el('div',null,'ep'),holder=el('span');
+    const draw=()=>holder.replaceChildren(stars(+(items[id].eps?.[n]||0),v=>{
       const x=items[id],eps={...x.eps};
-      if(sel.value==='')delete eps[n];else{
-        eps[n]=+sel.value;
+      if(!v)delete eps[n];else{
+        eps[n]=v;
         if(n>(+x.seen||0)){x.seen=String(n);x.status=x.total&&n>=+x.total?'Terminé':'En cours'}
       }
-      x.eps=eps;store();average(x);
-    };
-    row.append(sel);return row;
+      x.eps=eps;store();average(x);draw();
+    }));
+    draw();row.append('Épisode '+n,holder);return row;
   }));
   $('eps').showModal();
 }
 $('close').onclick=()=>$('eps').close();
+const FR={Action:'Action',Adventure:'Aventure',Comedy:'Comédie',Drama:'Drame',Ecchi:'Ecchi',Fantasy:'Fantasy',Horror:'Horreur','Mahou Shoujo':'Magical girl',Mecha:'Mecha',Music:'Musique',Mystery:'Mystère',Psychological:'Psychologique',Romance:'Romance','Sci-Fi':'Science-fiction','Slice of Life':'Tranche de vie',Sports:'Sport',Supernatural:'Surnaturel',Thriller:'Thriller'};
+let genre='';
+function star(value,text){const x=el('span',text,'st');x.dataset.s=text;x.style.setProperty('--f',Math.max(0,Math.min(value,1))*100+'%');return x}
+function stars(value,change){
+  const box=el('span',null,'stars');
+  for(let i=1;i<=5;i++){
+    const b=button('',()=>change(value===i*2?i*2-1:value===i*2-1?0:i*2));
+    b.append(star((value-(i-1)*2)/2,'★'));
+    b.setAttribute('aria-label',i+' étoile'+(i>1?'s':''));box.append(b);
+  }
+  return box;
+}
+function drawPick(){$('pick').replaceChildren(stars(+$('score').value||0,v=>{$('score').value=v||'';drawPick()}))}
 function render(){
   const all=Object.entries(items),list=all.map(x=>x[1]);
   const notes=list.map(note).filter(v=>v!==null);
   $('stats').replaceChildren(...[[list.length,'anime'],[list.reduce((s,a)=>s+(+a.seen||0),0),'épisodes vus'],
-    [notes.length?(notes.reduce((a,b)=>a+b,0)/notes.length).toFixed(1).replace('.',','):'–','note moyenne']]
+    [notes.length?fmt(notes.reduce((a,b)=>a+b,0)/notes.length/2)+' ★':'–','note moyenne sur 5']]
     .map(([v,l])=>{const d=el('div',l);d.prepend(el('b',v));return d}));
   $('filters').replaceChildren(...['Tous','En cours','À voir','Terminé','Abandonné'].map(s=>{
     const n=s==='Tous'?list.length:list.filter(a=>a.status===s).length;
     const b=button(s+' ('+n+')',()=>{filter=s;render()});b.setAttribute('aria-pressed',s===filter);return b}));
   const q=norm($('q').value),by=$('sort').value;
-  const shown=all.filter(([,a])=>(filter==='Tous'||a.status===filter)&&norm(a.title).includes(q))
+  const found=[...new Set(list.flatMap(a=>a.info?.genres||[]))].sort((a,b)=>(FR[a]||a).localeCompare(FR[b]||b,'fr'));
+  if(!found.includes(genre))genre='';
+  $('genres').replaceChildren(...found.map(g=>{const b=button(FR[g]||g,()=>{genre=genre===g?'':g;render()});b.setAttribute('aria-pressed',g===genre);return b}));
+  const shown=all.filter(([,a])=>(!genre||a.info?.genres?.includes(genre))&&(filter==='Tous'||a.status===filter)&&norm(a.title).includes(q))
     .sort(([,a],[,b])=>by==='title'?a.title.localeCompare(b.title,'fr'):by==='score'?(note(b)??-1)-(note(a)??-1):b.at-a.at);
   $('list').replaceChildren(...shown.map(([id,a])=>{
     const card=el('article'),info=el('div',null,'info'),acts=el('div',null,'row');
     card.append(a.img&&a.img.startsWith('https://')?image(a.img,'cover'):el('div',a.title[0],'cover'),info);
     info.append(el('h2',a.title));sheet(info,a.info);info.append(el('p',a.status+', épisode '+(a.seen||0)+(a.total?' sur '+a.total:'')));
-    if(note(a)!==null)info.append(el('span','Ma note : '+fmt(note(a))+'/10','score'));
+    if(note(a)!==null){const r=el('span','Ma note ','score'),v=star(note(a)/10,'★★★★★');v.title=fmt(note(a)/2)+' sur 5';r.append(v,' '+fmt(note(a)/2));info.append(r)}
     if(a.total){const p=el('progress');p.max=+a.total;p.value=+a.seen||0;info.append(p)}
     if(a.note)info.append(el('p',a.note));
     if(a.status!=='Terminé')acts.append(button('+1 épisode',()=>{
@@ -188,7 +211,7 @@ function render(){
     card.onclick=e=>{if(!e.target.closest('button'))openEps(id)};
     acts.append(button('Noter les épisodes',()=>openEps(id)));
     acts.append(button('Modifier',()=>{
-      stop();editing=id;cover=a.img||'';meta=a.info||null;fields.forEach(k=>$(k).value=a[k]);
+      stop();editing=id;cover=a.img||'';meta=a.info||null;fields.forEach(k=>$(k).value=a[k]);drawPick();
       $('panel').open=true;$('sum').textContent='Modifier un anime';$('save').textContent='Enregistrer';$('panel').scrollIntoView()}));
     let sure=false;
     const del=button('Supprimer',()=>{if(!sure){sure=true;del.textContent='Confirmer';return}if(editing===id)reset();delete items[id];store()});
@@ -209,7 +232,52 @@ $('import').onchange=async e=>{
   }catch(x){$('msg').textContent='Ce fichier n’est pas une sauvegarde valide.'}
   e.target.value='';
 };
-render();
+let choice='', ticket=0;
+function taste(){
+  const w={};
+  Object.values(items).sort((a,b)=>b.at-a.at).forEach((a,i)=>{
+    if(a.status==='À voir')return;
+    const v=note(a), love=a.status==='Abandonné'?-1:v===null?0.3:(v-5)/5;
+    for(const g of a.info?.genres||[])w[g]=(w[g]||0)+love*(i<5?2:1);
+  });
+  return w;
+}
+async function discover(g){
+  choice=g;const n=++ticket,w=taste();
+  [...$('dtags').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===g));
+  const top=Object.keys(w).filter(k=>w[k]>0).sort((a,b)=>w[b]-w[a]).slice(0,3);
+  $('recs').replaceChildren();
+  if(!g&&!top.length){$('dmsg').textContent='Note quelques anime avec une fiche pour avoir des propositions, ou choisis un genre.';return}
+  $('dmsg').textContent='Recherche…';
+  try{
+    const r=await fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({query:'query($g:[String]){Page(perPage:50){media(genre_in:$g,type:ANIME,isAdult:false,sort:POPULARITY_DESC){title{romaji english native}synonyms episodes duration averageScore genres studios(isMain:true){nodes{name}} rankings{rank type allTime} coverImage{large}}}}',variables:{g:g?[g]:top}})});
+    if(!r.ok)throw 0;
+    const media=(await r.json()).data.Page.media;
+    if(n!==ticket)return;
+    const owned=new Set(Object.values(items).flatMap(a=>[a.title,a.info?.native]).filter(Boolean).map(norm));
+    const fit=m=>m.genres.reduce((t,x)=>t+(w[x]||0),0)/(m.genres.length||1);
+    const best=Math.max(1,...Object.values(w));
+    let list=media.filter(m=>![...Object.values(m.title),...m.synonyms].some(t=>t&&owned.has(norm(t))));
+    if(!g)list.sort((a,b)=>(fit(b)/best+(b.averageScore||0)/100)-(fit(a)/best+(a.averageScore||0)/100));
+    list=list.slice(0,8);
+    $('dmsg').textContent=!list.length?'Rien de nouveau à proposer ici.':g?'Les plus populaires : '+(FR[g]||g):'D’après tes notes et ce que tu as ajouté ou modifié récemment : '+top.map(x=>FR[x]||x).join(', ');
+    $('recs').replaceChildren(...list.map(m=>{
+      const title=m.title.english||m.title.romaji, card=el('article'), info=el('div',null,'info');
+      const i={native:m.title.native||'',studio:m.studios.nodes.map(x=>x.name).join(', '),episodes:m.episodes,duration:m.duration,
+        score:m.averageScore,rank:(m.rankings.find(x=>x.type==='POPULAR'&&x.allTime)||{}).rank,genres:m.genres};
+      info.append(el('h2',title));sheet(info,i);
+      const add=button('Ajouter à voir',()=>{
+        items['a'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)]={title,status:'À voir',score:'',seen:'',total:String(m.episodes||''),note:'',at:Date.now(),img:m.coverImage.large,info:i,eps:{}};
+        store();add.textContent='Ajouté';add.disabled=true});
+      info.append(add);card.append(image(m.coverImage.large,'cover'),info);return card;
+    }));
+  }catch(e){if(n===ticket)$('dmsg').textContent='Impossible de joindre AniList. Touche le tag pour réessayer.'}
+}
+$('dtags').append(...['','Action','Adventure','Comedy','Drama','Fantasy','Romance','Slice of Life','Sci-Fi','Supernatural','Mystery','Horror','Sports','Psychological','Thriller','Mecha','Music'].map(g=>{
+  const b=button(g?FR[g]:'Pour toi',()=>discover(g));b.dataset.g=g;return b}));
+$('disc').ontoggle=()=>{if($('disc').open)discover(choice)};
+drawPick();render();
 (async()=>{for(const id of Object.keys(items)){if(items[id]&&!items[id].info){await complete(id);await new Promise(r=>setTimeout(r,2500))}}})();
 </script>
 </body>
