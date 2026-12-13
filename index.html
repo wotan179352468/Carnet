@@ -89,6 +89,10 @@ h3{font-size:1.25rem;margin:20px 0 8px}
 #dtags{flex-wrap:nowrap;overflow-x:auto;padding:3px}
 #dtags button{flex:none}
 @media(min-width:700px){nav{position:sticky;top:0;bottom:auto;border:0;background:var(--bg);padding:10px 0}nav button{flex:none;padding:8px 18px;font-size:1rem}main{padding-bottom:32px}}
+.tags{align-items:center;font-size:.82rem}
+.tags .link{min-height:0;padding:3px 9px;font-size:.75rem;font-weight:400;background:var(--line);border:0;border-radius:99px}
+#recs article .tags .link{width:auto}
+.tags .link:hover{background:var(--acc)}
 </style>
 </head>
 <body>
@@ -174,12 +178,15 @@ async function complete(id){
 function sheet(box,i){
   if(!i)return;
   if(i.native)box.append(el('p',i.native));
-  if(i.author)box.append(el('p','Auteur : '+i.author));
-  const line=[i.studio,i.episodes&&i.episodes+' épisodes',i.duration&&i.duration+' min'].filter(Boolean).join(' · ');
+  for(const [label,value,kind] of [['Auteur',i.author,'a:'],['Studio',i.studio,'t:']]){
+    if(!value)continue;
+    const row=el('div',null,'tags');row.append(label+' : ',...value.split(', ').map(x=>link(x,kind+x)));box.append(row);
+  }
+  const line=[i.episodes&&i.episodes+' épisodes',i.duration&&i.duration+' min'].filter(Boolean).join(' · ');
   if(line)box.append(el('p',line));
   const pub=[i.score&&'Public : '+(i.score/10).toFixed(1).replace('.',',')+'/10',i.rank&&'#'+i.rank+' populaire'].filter(Boolean).join(' · ');
   if(pub)box.append(el('p',pub));
-  if(Array.isArray(i.genres)){const t=el('div',null,'tags');t.append(...i.genres.map(g=>el('span',FR[g]||g)));box.append(t)}
+  if(Array.isArray(i.genres)){const t=el('div',null,'tags');t.append(...i.genres.map(g=>link(FR[g]||g,g)));box.append(t)}
 }
 const fmt=v=>String(Math.round(v*10)/10).replace('.',',');
 function note(a){
@@ -302,6 +309,7 @@ function render(){
     card.append(open,el('h2',a.title),el('p',a.status+', ép. '+(a.seen||0)+(a.total?'/'+a.total:'')));
     if(a.total){const p=el('progress');p.max=+a.total;p.value=+a.seen||0;card.append(p)}
     if(note(a)!==null)card.append(star(note(a)/10,'★★★★★'));
+    if(a.info?.genres){const t=el('div',null,'tags');t.append(...a.info.genres.map(g=>link(FR[g]||g,g)));card.append(t)}
     card.onclick=e=>{if(!e.target.closest('button'))openEps(id)};
     return card;
   }));
@@ -341,6 +349,18 @@ function taste(){
   });
   return w;
 }
+const FIELDS='type isAdult title{romaji english native}synonyms episodes duration averageScore genres studios(isMain:true){nodes{name}} staff(sort:RELEVANCE,perPage:8){edges{role node{name{full}}}} rankings{rank type allTime} coverImage{large}';
+function request(g,top,p){
+  const kind=g.slice(0,2), s=g.slice(2), page='pageInfo{hasNextPage}';
+  if(kind==='a:')return {query:'query($s:String,$p:Int){Staff(search:$s){r:staffMedia(page:$p,perPage:50,type:ANIME,sort:POPULARITY_DESC){'+page+' media:nodes{'+FIELDS+'}}}}',variables:{s,p}};
+  if(kind==='t:')return {query:'query($s:String,$p:Int){Studio(search:$s){r:media(page:$p,perPage:50,isMain:true,sort:POPULARITY_DESC){'+page+' media:nodes{'+FIELDS+'}}}}',variables:{s,p}};
+  return {query:'query($g:[String],$p:Int){Page(page:$p,perPage:50){'+page+' media(genre_in:$g,type:ANIME,isAdult:false,sort:POPULARITY_DESC){'+FIELDS+'}}}',variables:{g:g==='all'?undefined:g?[g]:top,p}};
+}
+function explore(key){
+  if($('eps').open)$('eps').close();
+  $('recs').replaceChildren(el('p',''));go('disc');discover(key);
+}
+function link(text,key){const b=button(text,()=>explore(key));b.className='link';return b}
 async function discover(g,page=1){
   choice=g;const n=++ticket,w=taste();busy=true;nextPage=0;$('retry').hidden=true;
   [...$('dtags').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===g));
@@ -350,16 +370,17 @@ async function discover(g,page=1){
   $('dmsg').textContent='Chargement…';
   try{
     const r=await fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({query:'query($g:[String],$p:Int){Page(page:$p,perPage:50){pageInfo{hasNextPage} media(genre_in:$g,type:ANIME,isAdult:false,sort:POPULARITY_DESC){title{romaji english native}synonyms episodes duration averageScore genres studios(isMain:true){nodes{name}} staff(sort:RELEVANCE,perPage:8){edges{role node{name{full}}}} rankings{rank type allTime} coverImage{large}}}}',variables:{g:g==='all'?undefined:g?[g]:top,p:page}})});
+      body:JSON.stringify(request(g,top,page))});
     if(!r.ok)throw 0;
-    const data=(await r.json()).data.Page, media=data.media;
+    const json=(await r.json()).data, data=json.Page||(json.Staff||json.Studio).r;
+    const media=data.media.filter(x=>!x.isAdult&&x.type!=='MANGA');
     if(n!==ticket)return;
     const owned=new Set(Object.values(items).flatMap(a=>[a.title,a.info?.native]).filter(Boolean).map(norm));
     const fit=m=>m.genres.reduce((t,x)=>t+(w[x]||0),0)/(m.genres.length||1);
     const best=Math.max(1,...Object.values(w));
     let list=media.filter(m=>![...Object.values(m.title),...m.synonyms].some(t=>t&&owned.has(norm(t))));
     if(!g)list.sort((a,b)=>(fit(b)/best+(b.averageScore||0)/100)-(fit(a)/best+(a.averageScore||0)/100));
-    $('dmsg').textContent=g==='all'?'Tous les anime, les plus populaires d’abord':g?'Les plus populaires : '+(FR[g]||g):'D’après tes notes et ce que tu as ajouté ou modifié récemment : '+top.map(x=>FR[x]||x).join(', ');
+    $('dmsg').textContent=g[1]===':'?(g[0]==='a'?'Auteur : ':'Studio : ')+g.slice(2):g==='all'?'Tous les anime, les plus populaires d’abord':g?'Les plus populaires : '+(FR[g]||g):'D’après tes notes et ce que tu as ajouté ou modifié récemment : '+top.map(x=>FR[x]||x).join(', ');
     const paint=()=>{$('recs').append(...list.map(m=>{
       const title=m.title.english||m.title.romaji, card=el('article'), info=el('div',null,'info');
       const i={native:m.title.native||'',author:author(m),studio:m.studios.nodes.map(x=>x.name).join(', '),episodes:m.episodes,duration:m.duration,
