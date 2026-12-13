@@ -360,7 +360,7 @@ async function discover(g,page=1){
     let list=media.filter(m=>![...Object.values(m.title),...m.synonyms].some(t=>t&&owned.has(norm(t))));
     if(!g)list.sort((a,b)=>(fit(b)/best+(b.averageScore||0)/100)-(fit(a)/best+(a.averageScore||0)/100));
     $('dmsg').textContent=!list.length?'Rien de nouveau à proposer ici.':g?'Les plus populaires : '+(FR[g]||g):'D’après tes notes et ce que tu as ajouté ou modifié récemment : '+top.map(x=>FR[x]||x).join(', ');
-    const paint=start=>{$('recs').replaceChildren(...list.slice(start,start+8).map(m=>{
+    const paint=()=>{$('recs').replaceChildren(...list.map(m=>{
       const title=m.title.english||m.title.romaji, card=el('article'), info=el('div',null,'info');
       const i={native:m.title.native||'',author:author(m),studio:m.studios.nodes.map(x=>x.name).join(', '),episodes:m.episodes,duration:m.duration,
         score:m.averageScore,rank:(m.rankings.find(x=>x.type==='POPULAR'&&x.allTime)||{}).rank,genres:m.genres};
@@ -370,13 +370,8 @@ async function discover(g,page=1){
         store();add.textContent='Ajouté';add.disabled=true});
       info.append(add);card.append(image(m.coverImage.large,'cover'),info);return card;
     }));
-    if(start+8<list.length||data.pageInfo.hasNextPage){
-      $('recs').append(button('Suivant',()=>{
-        if(start+8<list.length)paint(start+8);else discover(g,page+1);
-        $('disc').scrollIntoView();
-      }));
-    }};
-    paint(0);
+    };
+    paint();
   }catch(e){if(n===ticket)$('dmsg').textContent='Impossible de joindre AniList. Touche le tag pour réessayer.'}
 }
 $('dtags').append(...['','Action','Adventure','Comedy','Drama','Fantasy','Romance','Slice of Life','Sci-Fi','Supernatural','Mystery','Horror','Sports','Psychological','Thriller','Mecha','Music'].map(g=>{
