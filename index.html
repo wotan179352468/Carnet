@@ -2,156 +2,177 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mon carnet d’anime</title>
-<meta name="claude:search" content="Un carnet pour suivre les anime que l’on regarde : statut, épisode en cours, note sur 10 et avis. Recherche et filtres par statut. Aussi appelé liste ou tracker d’anime.">
 <style>
 @import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;800&display=swap');
-:root{--bg:#eef0fb;--card:#fff;--ink:#1d1b3a;--mute:#5d5b7a;--line:#d5d7ee;--acc:#d6245f;--on:#fff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#17152b;--card:#222040;--ink:#efeefc;--mute:#aaa7cc;--line:#3a3763;--acc:#ff6d9b;--on:#17152b;color-scheme:dark}}
-:root[data-theme=dark]{--bg:#17152b;--card:#222040;--ink:#efeefc;--mute:#aaa7cc;--line:#3a3763;--acc:#ff6d9b;--on:#17152b;color-scheme:dark}
+:root{--bg:#eef0fb;--card:#fff;--ink:#1d1b3a;--mute:#5d5b7a;--line:#d5d7ee;--acc:#d6245f;--on:#fff;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#141226;--card:#211f3d;--ink:#efeefc;--mute:#aaa7cc;--line:#3a3763;--acc:#ff6d9b;--on:#141226;color-scheme:dark}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'M PLUS Rounded 1c',system-ui,sans-serif}
-main{max-width:640px;margin:auto;padding:24px 16px}
-h1{font-size:2rem;font-weight:800;margin:0}
+main{max-width:920px;margin:auto;padding:24px 16px}
+h1{font-size:clamp(1.8rem,6vw,2.8rem);margin:0 0 12px}
+h2{font-size:1.05rem;margin:0;line-height:1.3}
 p{margin:4px 0;color:var(--mute)}
-input,select,textarea,button{font:inherit;color:inherit;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 12px;min-width:0}
-button{cursor:pointer;font-weight:500}
-button:disabled{opacity:.5}
+input,select,textarea,button,summary,.btn{font:inherit;color:inherit;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:9px 13px;min-width:0}
+button,summary,.btn{cursor:pointer;font-weight:500}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.main{background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:800}
-form{display:grid;grid-template-columns:1fr 1fr;gap:10px;background:var(--card);padding:16px;border-radius:18px;margin:16px 0}
+summary,.main{background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:800}
+.stats{display:flex;gap:24px;flex-wrap:wrap;margin-bottom:16px;color:var(--mute)}
+.stats b{display:block;font-size:1.8rem;color:var(--ink);line-height:1.1}
+summary{list-style:none;text-align:center}
+form{display:grid;grid-template-columns:1fr 1fr;gap:10px;background:var(--card);padding:16px;border-radius:18px;margin-top:10px}
 form input,form select,form textarea{background:var(--bg);width:100%}
 label{font-size:.85rem;color:var(--mute)}
 .wide{grid-column:1/-1}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .row [aria-pressed=true]{background:var(--ink);color:var(--bg)}
-#q{width:100%;margin:10px 0}
-article{background:var(--card);border-radius:14px;padding:14px 16px;margin:10px 0;overflow-wrap:anywhere}
-h2{font-size:1.15rem;margin:0;flex:1}
-.score{color:var(--acc);font-weight:800;font-size:1.3rem}
+.tools{margin:18px 0}
+#q{flex:1}
+#sug{max-height:260px;overflow-y:auto}
+#sug button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;margin-top:4px}
+#sug img{width:32px;height:46px;object-fit:cover;border-radius:4px}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:12px}
+article{display:flex;gap:14px;background:var(--card);border-radius:18px;padding:12px;overflow-wrap:anywhere}
+.cover{width:96px;height:138px;flex:none;border-radius:10px;object-fit:cover;background:var(--line);display:grid;place-items:center;font-size:2.5rem;font-weight:800}
+.info{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.score{color:var(--acc);font-weight:800}
 progress{width:100%;height:8px;accent-color:var(--acc)}
-article button{padding:4px 10px;font-size:.9rem}
-#sug{max-height:220px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;margin-top:4px}
-#sug button{display:block;width:100%;text-align:left;border:0;border-radius:0}
-#sug button:hover{background:var(--bg)}
+article button{padding:3px 10px;font-size:.85rem}
+.foot{margin-top:28px}
+.info p{margin:0;font-size:.85rem}
+.tags{display:flex;flex-wrap:wrap;gap:4px}
+.tags span{font-size:.75rem;border:1px solid var(--line);border-radius:99px;padding:0 8px}
 </style>
 </head>
 <body>
 <main>
 <h1>Mon carnet d’anime</h1>
-<p id="count">Chargement…</p>
+<div class="stats" id="stats"></div>
+<details id="panel"><summary id="sum">Ajouter un anime</summary>
 <form id="f">
-<div class="wide"><label>Titre<input id="title" required maxlength="150" autocomplete="off"></label><div id="sug" hidden></div></div>
+<div class="wide"><label>Titre<input id="title" required maxlength="150" autocomplete="off"></label><div id="sug"></div></div>
 <label>Statut<select id="status"><option>En cours</option><option>À voir</option><option>Terminé</option><option>Abandonné</option></select></label>
 <label>Note sur 10<input id="score" type="number" min="0" max="10" step="0.5"></label>
-<label>Épisodes vus<input id="seen" type="number" min="0" step="1"></label>
-<label>Épisodes au total<input id="total" type="number" min="1" step="1"></label>
+<label>Épisodes vus<input id="seen" type="number" min="0"></label>
+<label>Épisodes au total<input id="total" type="number" min="1"></label>
 <label class="wide">Mon avis<textarea id="note" rows="2" maxlength="2000"></textarea></label>
-<div class="row wide"><button class="main" id="save" disabled>Ajouter</button><button type="button" id="cancel" hidden>Annuler</button></div>
-</form>
+<div class="row wide"><button class="main" id="save">Ajouter</button><button type="button" id="cancel">Annuler</button></div>
+</form></details>
 <p id="msg" role="status"></p>
-<div class="row" id="filters"></div>
-<input id="q" type="search" placeholder="Chercher un titre" aria-label="Chercher un titre">
+<div class="row tools" id="filters"></div>
+<div class="row tools"><input id="q" type="search" placeholder="Chercher dans mon carnet" aria-label="Chercher dans mon carnet">
+<select id="sort" aria-label="Trier"><option value="at">Récents</option><option value="score">Mieux notés</option><option value="title">De A à Z</option></select></div>
 <div id="list"></div>
+<div class="row foot"><button id="export">Sauvegarder mon carnet</button><label class="btn">Restaurer une sauvegarde<input id="import" type="file" accept=".json" hidden></label></div>
 </main>
 <script>
 const $=id=>document.getElementById(id), KEY='carnet-anime';
 const fields=['title','status','score','seen','total','note'];
-let items={}, filter='Tous', editing=null, col=null, db=null;
-
-function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
-function local(){try{localStorage.setItem(KEY,JSON.stringify(items))}catch(e){$('msg').textContent='Impossible d’enregistrer sur cet appareil.'}}
-async function write(id,data){
-  if(data)items[id]=data;else delete items[id];
-  render();$('msg').textContent='';
-  if(!col){local();return}
-  try{const d=db.doc(col+'/'+id);await(data?d.set(data):d.delete())}
-  catch(e){$('msg').textContent='La modification n’a pas été enregistrée. Réessaie.'}
-}
 const TITRES=`Les Carnets de l’apothicaire|Les Chevaliers du Zodiaque|Les Mystérieuses Cités d’or|Les Enfants loups, Ame et Yuki|Les Enfants du temps|Les Héros de la galaxie|Les Supers Nanas Zeta|Les Quintuplées|Les Brigades immunitaires|L’Attaque des Titans|L’Atelier des sorciers|Le Château ambulant|Le Voyage de Chihiro|La Mélancolie de Haruhi Suzumiya|Akame ga Kill!|Akira|Angel Beats!|Assassination Classroom|Ao Ashi|Banana Fish|Beastars|Berserk|Black Butler|Black Clover|Bleach|Blue Exorcist|Blue Lock|Blue Period|Bocchi the Rock!|Boruto|Bungo Stray Dogs|Chainsaw Man|City Hunter|Clannad|Code Geass|Cowboy Bebop|Cyberpunk: Edgerunners|Dandadan|Death Note|Delicious in Dungeon|Demon Slayer|Detective Conan|Dr. Stone|Dragon Ball|Dragon Ball Z|Dragon Ball Super|Dragon Ball Daima|Erased|Evangelion|Fairy Tail|Fate/Zero|Fire Force|Food Wars!|Frieren|Fruits Basket|Fullmetal Alchemist: Brotherhood|Gachiakuta|Gintama|Great Teacher Onizuka|Gurren Lagann|Haikyu!!|Hajime no Ippo|Hell’s Paradise|Horimiya|Hunter x Hunter|Inazuma Eleven|Inuyasha|Jojo’s Bizarre Adventure|Jujutsu Kaisen|Kaiju No. 8|Kaguya-sama: Love Is War|Kill la Kill|Kuroko’s Basket|Made in Abyss|Magi|Mashle|Mob Psycho 100|Monster|Mushoku Tensei|My Dress-Up Darling|My Hero Academia|Nana|Naruto|Naruto Shippuden|No Game No Life|Noragami|Olive et Tom|One Piece|One Punch Man|Oshi no Ko|Overlord|Parasite|Pokémon|Promised Neverland|Psycho-Pass|Re:Zero|Sailor Moon|Sakamoto Days|Samurai Champloo|Seven Deadly Sins|Slam Dunk|Solo Leveling|Soul Eater|Spy x Family|Steins;Gate|Sword Art Online|That Time I Got Reincarnated as a Slime|Tokyo Ghoul|Tokyo Revengers|Toradora!|Trigun|Vinland Saga|Violet Evergarden|Wind Breaker|Yu Yu Hakusho|Yu-Gi-Oh!|Your Lie in April|Your Name`.split('|');
+let items={}, filter='Tous', editing=null, cover='', meta=null, timer, seq=0, broken=false;
+try{items=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){broken=true;$('msg').textContent='Carnet illisible : rien ne sera écrasé.'}
+function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+function button(text,fn){const b=el('button',text);b.type='button';b.onclick=fn;return b}
+function image(src,cls){const i=el('img',null,cls);i.src=src;i.alt='';return i}
+function store(){render();if(broken)return;try{localStorage.setItem(KEY,JSON.stringify(items))}catch(e){$('msg').textContent='Impossible d’enregistrer sur cet appareil.'}}
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/’/g,"'").toLowerCase();
-function suggest(){
-  const q=norm($('title').value.trim());
-  const found=q?TITRES.filter(t=>norm(t).startsWith(q)&&norm(t)!==q):[];
-  $('sug').replaceChildren(...found.map(t=>button(t,()=>{$('title').value=t;$('sug').hidden=true})));
-  $('sug').hidden=!found.length;
-}
-let timer, seq=0;
+function stop(){seq++;clearTimeout(timer);$('sug').replaceChildren()}
 function show(list){
-  $('sug').replaceChildren(...list.map(t=>button(t,()=>{$('title').value=t;seq++;clearTimeout(timer);$('sug').hidden=true})));
-  $('sug').hidden=!list.length;
+  $('sug').replaceChildren(...list.map(s=>{
+    const b=button('',()=>{$('title').value=s.t;cover=s.img||'';meta=s.info||null;if(s.n&&!$('total').value)$('total').value=s.n;stop()});
+    if(s.img)b.append(image(s.img));b.append(s.t);return b}));
 }
-async function online(){
-  const text=$('title').value.trim(), q=norm(text), n=++seq;
+async function search(text){
+  const r=await fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({query:'query($s:String){Page(perPage:12){media(search:$s,type:ANIME,isAdult:false){title{romaji english native}synonyms episodes duration averageScore genres studios(isMain:true){nodes{name}} rankings{rank type allTime} coverImage{large}}}}',variables:{s:text}})});
+  const q=norm(text);
+  return (await r.json()).data.Page.media.map(m=>{const all=[m.title.english,m.title.romaji,...m.synonyms].filter(Boolean);
+    return {t:all.find(t=>norm(t).startsWith(q))||all[0],img:m.coverImage.large,n:m.episodes,names:[m.title.native,...all],info:{
+      native:m.title.native||'',studio:m.studios.nodes.map(x=>x.name).join(', '),episodes:m.episodes,duration:m.duration,
+      score:m.averageScore,rank:(m.rankings.find(x=>x.type==='POPULAR'&&x.allTime)||{}).rank,genres:m.genres}}});
+}
+$('title').oninput=()=>{
+  stop();cover='';meta=null;
+  const text=$('title').value.trim(),q=norm(text),n=seq;
   if(q.length<2)return;
-  try{
-    const r=await fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({query:'query($s:String){Page(perPage:20){media(search:$s,type:ANIME,isAdult:false){title{romaji english}synonyms}}}',variables:{s:text}})});
-    if(!r.ok)return;
-    const media=(await r.json()).data.Page.media;
-    if(n!==seq)return;
-    const found=media.map(m=>{const all=[m.title.english,m.title.romaji,...m.synonyms].filter(Boolean);
-      return all.find(t=>norm(t).startsWith(q))||all[0]}).filter(Boolean);
-    const mine=TITRES.filter(t=>norm(t).startsWith(q));
-    show([...new Set([...mine,...found])]);
-  }catch(e){}
-}
-$('title').oninput=()=>{seq++;suggest();clearTimeout(timer);timer=setTimeout(online,500)};
-function reset(){seq++;clearTimeout(timer);$('sug').hidden=true;editing=null;$('f').reset();$('save').textContent='Ajouter';$('cancel').hidden=true}
+  const mine=TITRES.filter(t=>norm(t).startsWith(q)).map(t=>({t}));
+  show(mine);
+  timer=setTimeout(async()=>{try{const found=await search(text);if(n===seq)show(found.length?found:mine)}catch(e){}},500);
+};
+function reset(){stop();editing=null;cover='';meta=null;$('f').reset();$('panel').open=false;$('sum').textContent='Ajouter un anime';$('save').textContent='Ajouter'}
 $('cancel').onclick=reset;
-$('f').onsubmit=e=>{
+$('f').onsubmit=async e=>{
   e.preventDefault();
   const d={};fields.forEach(k=>d[k]=$(k).value.trim());
   if(!d.title)return;
-  d.at=Date.now();
-  write(editing||'a'+d.at.toString(36)+Math.random().toString(36).slice(2,6),d);
-  reset();
+  d.at=Date.now();d.img=cover;d.info=meta;
+  const id=editing||'a'+d.at.toString(36)+Math.random().toString(36).slice(2,6);
+  items[id]=d;reset();store();
+  if(!d.info)complete(id);
 };
-function button(text,fn){const b=el('button',text);b.type='button';b.onclick=fn;return b}
+const match=(x,title)=>x.names.some(n=>n&&norm(n)===norm(title));
+async function complete(id){
+  try{
+    const title=items[id].title, hit=(await search(title)).find(x=>match(x,title));
+    if(hit&&items[id]&&items[id].title===title){items[id].img=hit.img;items[id].info=hit.info;store()}
+  }catch(e){}
+}
+function sheet(box,i){
+  if(!i)return;
+  if(i.native)box.append(el('p',i.native));
+  const line=[i.studio,i.episodes&&i.episodes+' épisodes',i.duration&&i.duration+' min'].filter(Boolean).join(' · ');
+  if(line)box.append(el('p',line));
+  const pub=[i.score&&'Public : '+(i.score/10).toFixed(1).replace('.',',')+'/10',i.rank&&'#'+i.rank+' populaire'].filter(Boolean).join(' · ');
+  if(pub)box.append(el('p',pub));
+  if(Array.isArray(i.genres)){const t=el('div',null,'tags');t.append(...i.genres.map(g=>el('span',g)));box.append(t)}
+}
 function render(){
-  const all=Object.entries(items);
-  $('count').textContent=all.length+' anime dans ton carnet';
+  const all=Object.entries(items),list=all.map(x=>x[1]);
+  const notes=list.filter(a=>a.score!=='').map(a=>+a.score);
+  $('stats').replaceChildren(...[[list.length,'anime'],[list.reduce((s,a)=>s+(+a.seen||0),0),'épisodes vus'],
+    [notes.length?(notes.reduce((a,b)=>a+b,0)/notes.length).toFixed(1).replace('.',','):'–','note moyenne']]
+    .map(([v,l])=>{const d=el('div',l);d.prepend(el('b',v));return d}));
   $('filters').replaceChildren(...['Tous','En cours','À voir','Terminé','Abandonné'].map(s=>{
-    const b=button(s,()=>{filter=s;render()});b.setAttribute('aria-pressed',s===filter);return b}));
-  const q=$('q').value.toLowerCase();
-  const shown=all.filter(([,a])=>(filter==='Tous'||a.status===filter)&&a.title.toLowerCase().includes(q)).sort((a,b)=>b[1].at-a[1].at);
+    const n=s==='Tous'?list.length:list.filter(a=>a.status===s).length;
+    const b=button(s+' ('+n+')',()=>{filter=s;render()});b.setAttribute('aria-pressed',s===filter);return b}));
+  const q=norm($('q').value),by=$('sort').value;
+  const shown=all.filter(([,a])=>(filter==='Tous'||a.status===filter)&&norm(a.title).includes(q))
+    .sort(([,a],[,b])=>by==='title'?a.title.localeCompare(b.title,'fr'):by==='score'?(b.score||-1)-(a.score||-1):b.at-a.at);
   $('list').replaceChildren(...shown.map(([id,a])=>{
-    const card=el('article'),top=el('div',null,'row'),acts=el('div',null,'row');
-    top.append(el('h2',a.title));
-    if(a.score!=='')top.append(el('span',a.score.replace('.',',')+'/10','score'));
-    card.append(top,el('p',a.status+' · épisode '+(a.seen||0)+(a.total?' sur '+a.total:'')));
-    if(a.total){const p=el('progress');p.max=+a.total;p.value=+a.seen||0;card.append(p)}
-    if(a.note)card.append(el('p',a.note));
+    const card=el('article'),info=el('div',null,'info'),acts=el('div',null,'row');
+    card.append(a.img&&a.img.startsWith('https://')?image(a.img,'cover'):el('div',a.title[0],'cover'),info);
+    info.append(el('h2',a.title));sheet(info,a.info);info.append(el('p',a.status+', épisode '+(a.seen||0)+(a.total?' sur '+a.total:'')));
+    if(a.score!=='')info.append(el('span','Ma note : '+a.score.replace('.',',')+'/10','score'));
+    if(a.total){const p=el('progress');p.max=+a.total;p.value=+a.seen||0;info.append(p)}
+    if(a.note)info.append(el('p',a.note));
     if(a.status!=='Terminé')acts.append(button('+1 épisode',()=>{
       let n=(+a.seen||0)+1;if(a.total)n=Math.min(n,+a.total);
-      write(id,{...a,seen:String(n),status:a.total&&n>=+a.total?'Terminé':'En cours'})}));
+      items[id]={...a,seen:String(n),status:a.total&&n>=+a.total?'Terminé':'En cours'};store()}));
     acts.append(button('Modifier',()=>{
-      editing=id;fields.forEach(k=>$(k).value=a[k]);
-      $('save').textContent='Enregistrer';$('cancel').hidden=false;$('f').scrollIntoView();$('title').focus()}));
+      stop();editing=id;cover=a.img||'';meta=a.info||null;fields.forEach(k=>$(k).value=a[k]);
+      $('panel').open=true;$('sum').textContent='Modifier un anime';$('save').textContent='Enregistrer';$('panel').scrollIntoView()}));
     let sure=false;
-    const del=button('Supprimer',()=>{
-      if(!sure){sure=true;del.textContent='Confirmer la suppression';return}
-      if(editing===id)reset();write(id,null)});
-    acts.append(del);card.append(acts);return card;
+    const del=button('Supprimer',()=>{if(!sure){sure=true;del.textContent='Confirmer';return}if(editing===id)reset();delete items[id];store()});
+    acts.append(del);info.append(acts);return card;
   }));
-  if(!shown.length)$('list').append(el('p',all.length?'Aucun anime ne correspond.':'Ton carnet est vide. Ajoute le premier anime que tu regardes.'));
+  if(!shown.length)$('list').append(el('p',list.length?'Aucun anime ne correspond.':'Ton carnet est vide. Ajoute ton premier anime.'));
 }
-$('q').oninput=render;
-function useLocal(){col=null;try{items=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}$('save').disabled=false;render()}
-(async()=>{
+$('q').oninput=$('sort').onchange=render;
+$('export').onclick=()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(items)],{type:'application/json'}));a.download='carnet-anime.json';a.click()};
+$('import').onchange=async e=>{
   try{
-    db=window.claude?await claude.use('db'):null;
-    const user=db?await claude.use('user'):null;
-    const uid=user?await user.id():null;
-    if(!uid)return useLocal();
-    col='data/users/'+uid;
-    db.collection(col).onSnapshot(s=>{
-      items={};s.docs.forEach(d=>items[d.id]=d.data());
-      $('save').disabled=false;render();
-    },()=>{$('msg').textContent='Impossible de charger ton carnet. Recharge la page.'});
-  }catch(e){useLocal()}
-})();
+    const data=JSON.parse(await e.target.files[0].text());
+    for(const [id,a] of Object.entries(data)){
+      if(!a||typeof a.title!=='string')continue;
+      const c={at:+a.at||Date.now(),img:String(a.img||''),info:a.info&&typeof a.info==='object'?a.info:null};fields.forEach(k=>c[k]=String(a[k]??''));items[id]=c;
+    }
+    store();$('msg').textContent='Sauvegarde restaurée.';
+  }catch(x){$('msg').textContent='Ce fichier n’est pas une sauvegarde valide.'}
+  e.target.value='';
+};
+render();
+(async()=>{for(const id of Object.keys(items)){if(items[id]&&!items[id].info){await complete(id);await new Promise(r=>setTimeout(r,2500))}}})();
 </script>
 </body>
 </html>
