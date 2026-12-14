@@ -125,7 +125,7 @@ h3{font-size:1.25rem;margin:20px 0 8px}
 <label>Statut<select id="status"><option>En cours</option><option>À voir</option><option>Terminé</option><option>En pause</option><option>Abandonné</option></select></label>
 <input id="score" type="hidden">
 <label>Épisodes vus<input id="seen" type="number" min="0"></label>
-<label>Épisodes au total<input id="total" type="number" min="1"></label>
+<label>Épisodes au total<input id="total" type="number" readonly placeholder="Automatique"></label>
 <label class="wide">Mon avis<textarea id="note" rows="2" maxlength="2000"></textarea></label>
 <div class="row wide"><button class="main" id="save">Ajouter</button><button type="button" id="cancel">Annuler</button></div>
 </form></details></section>
@@ -179,6 +179,8 @@ $('f').onsubmit=async e=>{
   e.preventDefault();
   const d={};fields.forEach(k=>d[k]=$(k).value.trim());
   if(!d.title)return;
+  if(Object.entries(items).some(([k,a])=>k!==editing&&norm(a.title)===norm(d.title))){$('msg').textContent='« '+d.title+' » est déjà dans ta liste.';scrollTo(0,0);return}
+  $('msg').textContent='';
   d.at=Date.now();d.img=cover;d.info=meta;d.fav=!!items[editing]?.fav;d.cols=items[editing]?.cols||[];d.eps=items[editing]?.eps||{};
   const id=editing||'a'+d.at.toString(36)+Math.random().toString(36).slice(2,6);
   items[id]=d;reset();store();
@@ -262,7 +264,7 @@ function detail(id){
   sheet(info,a.info);box.append(info,el('p',a.status+', épisode '+(a.seen||0)+(a.total?' sur '+a.total:'')));
   if(a.info?.synopsis)box.append(synopsis(a.info,store));
   for(const [l,v] of [['Mon avis',a.note]])if(v)box.append(el('p',l+' : '+v));
-  acts.append(button(a.fav?'♥ Retirer':'♡ Coup de cœur',()=>{items[id].fav=!a.fav;store();detail(id)}));
+  acts.append(button(a.fav?'♥ Retirer des favoris':'♡ Ajouter aux favoris',()=>{items[id].fav=!a.fav;store();detail(id)}));
   if(a.status!=='Terminé'){const more=button('+1 épisode',()=>{
     let n=(+a.seen||0)+1;if(a.total)n=Math.min(n,+a.total);
     items[id]={...a,seen:String(n),status:a.total&&n>=+a.total?'Terminé':'En cours'};store();detail(id)});more.className='play';acts.append(more)}
@@ -334,7 +336,7 @@ function buildTabs(list){
   const uniq=f=>[...new Set(list.flatMap(f))].sort((a,b)=>a.localeCompare(b,'fr'));
   const defs=[{id:'all',label:'Tous',test:()=>true},
     ...['En cours','Terminé','À voir','En pause','Abandonné'].map(x=>({id:'s:'+x,label:x==='En cours'?'Reprendre':x,test:a=>a.status===x})),
-    {id:'s:fav',label:'♥ Coups de cœur',test:a=>a.fav},
+    {id:'s:fav',label:'♥ Favoris',test:a=>a.fav},
     ...uniq(a=>a.cols||[]).map(x=>({id:'c:'+x,label:'📁 '+x,test:a=>a.cols?.includes(x)})),
     ...uniq(a=>a.info?.genres||[]).map(x=>({id:'g:'+x,label:FR[x]||x,test:a=>a.info?.genres?.includes(x)})),
     ...uniq(a=>names(a.info?.author)).map(x=>({id:'a:'+x,label:'Auteur : '+x,test:a=>names(a.info?.author).includes(x)})),
@@ -413,6 +415,7 @@ function explore(key){
   $('recs').replaceChildren(el('p',''));go('disc');discover(key);
 }
 function link(text,key){const b=button(text,()=>explore(key));b.className='link';return b}
+const shownRecs=new Set();
 async function discover(g,page=1){
   choice=g;const n=++ticket,w=taste();busy=true;nextPage=0;$('retry').hidden=true;
   document.querySelectorAll('[data-g]').forEach(b=>b.setAttribute('aria-pressed',g.split('|').includes(b.dataset.g)));
@@ -434,12 +437,15 @@ async function discover(g,page=1){
     let list=media.filter(m=>![...Object.values(m.title),...m.synonyms].some(t=>t&&owned.has(norm(t))));
     if(!g)list.sort((a,b)=>(fit(b)/best+(b.averageScore||0)/100)-(fit(a)/best+(a.averageScore||0)/100));
     $('dmsg').textContent=g[1]===':'?(g[0]==='a'?'Auteur : ':'Studio : ')+g.slice(2):g==='all'?'Tous les anime, les plus populaires d’abord':g?'Les plus populaires : '+g.split('|').map(x=>FR[x]||x).join(' + '):'D’après tes notes et ce que tu as ajouté ou modifié récemment : '+top.map(x=>FR[x]||x).join(', ');
+    if(page===1)shownRecs.clear();
+    list=list.filter(m=>!shownRecs.has(m.coverImage.large)&&shownRecs.add(m.coverImage.large));
     const paint=()=>{$('recs').append(...list.map(m=>{
       const title=m.title.english||m.title.romaji, card=el('article'), info=el('div',null,'info');
       const i={native:m.title.native||'',alt:[m.title.romaji,m.title.english].filter(Boolean).join(' / '),year:m.seasonYear,synopsis:(m.description||'').replace(/<[^>]+>/g,''),author:author(m),studio:m.studios.nodes.map(x=>x.name).join(', '),episodes:m.episodes,duration:m.duration,
         score:m.averageScore,rank:(m.rankings.find(x=>x.type==='POPULAR'&&x.allTime)||{}).rank,genres:m.genres};
       info.append(el('h2',title));
       const add=button('Ajouter à la liste',()=>{
+        if(Object.values(items).some(a=>norm(a.title)===norm(title))){add.textContent='Déjà dans la liste';add.disabled=true;return}
         items['a'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)]={title,status:'À voir',score:'',seen:'',total:String(m.episodes||''),note:'',at:Date.now(),img:m.coverImage.large,info:i,eps:{}};
         store();add.textContent='Ajouté';add.disabled=true});
       info.append(add);card.append(image(m.coverImage.large,'cover'),info);card.style.cursor='pointer';
