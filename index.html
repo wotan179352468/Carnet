@@ -105,6 +105,8 @@ h3{font-size:1.25rem;margin:20px 0 8px}
 .lines #list article>:first-child{grid-row:span 6}
 #list h2,#recs h2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.25;height:2.5em;flex:none}
 #list article>button:first-child,#recs article>.cover{flex:none}
+.ep{gap:10px}
+.ep button{flex:none}
 </style>
 </head>
 <body>
@@ -249,10 +251,44 @@ function synopsis(info,save){
     .catch(()=>{p.textContent='Traduction indisponible pour le moment, voici la version anglaise : '+info.synopsis});
   return d;
 }
+const chains=new Map();
+async function chain(title){
+  const ask=async(v,arg,type)=>{
+    const r=await fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:'query($v:'+type+'){Media('+arg+':$v,type:ANIME){id title{romaji english} format seasonYear episodes coverImage{large} relations{edges{relationType node{id type}}}}}',variables:{v}})});
+    if(!r.ok)throw 0;return (await r.json()).data.Media;
+  };
+  const found=new Map(), queue=[await ask(title,'search','String')], asked=new Set([queue[0].id]);
+  while(queue.length){
+    const m=queue.shift();found.set(m.id,m);
+    for(const e of m.relations.edges){
+      if(!['PREQUEL','SEQUEL'].includes(e.relationType)||e.node.type!=='ANIME'||asked.has(e.node.id)||asked.size>=15)continue;
+      asked.add(e.node.id);queue.push(await ask(e.node.id,'id','Int'));
+    }
+  }
+  return [...found.values()].sort((a,b)=>(a.seasonYear||9999)-(b.seasonYear||9999)||a.id-b.id);
+}
+function seasons(title){
+  const box=el('div'),list=el('div',null,'info');box.append(el('p','Saisons et films de la série'),list);list.append(el('p','Recherche…'));
+  if(!chains.has(title))chains.set(title,chain(title));
+  chains.get(title).then(all=>{
+    list.replaceChildren(...all.map(m=>{
+      const name=m.title.english||m.title.romaji, row=el('div',null,'ep'), mine=()=>Object.values(items).some(a=>norm(a.title)===norm(name));
+      const add=button(mine()?'Dans ta liste':'Ajouter',()=>{
+        if(mine())return;
+        const id='a'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+        items[id]={title:name,status:'À voir',score:'',seen:'',total:String(m.episodes||''),note:'',at:Date.now(),img:m.coverImage.large,info:null,eps:{}};
+        store();complete(id);add.textContent='Dans ta liste';add.disabled=true});
+      add.disabled=mine();
+      row.append(el('span',[name,m.seasonYear,m.episodes&&m.episodes+' ép.',m.format==='MOVIE'&&'film'].filter(Boolean).join(' · ')),add);return row;
+    }));
+  }).catch(()=>{chains.delete(title);list.replaceChildren(el('p','Impossible de charger les saisons. Rouvre la fiche dans une minute.'))});
+  return box;
+}
 function showInfo(title,i,img,add){
   const box=$('infoBody'),pic=image(img);pic.style.cssText='width:150px;border-radius:8px';
   $('infoTitle').textContent=title;box.replaceChildren(pic);sheet(box,i);
   if(i.synopsis)box.append(synopsis(i,()=>{}));
+  box.append(seasons(title));
   const b=$('infoAdd');b.textContent=add.textContent;b.disabled=add.disabled;b.onclick=()=>{add.click();b.textContent=add.textContent;b.disabled=true};
   $('info').showModal();
 }
@@ -263,6 +299,7 @@ function detail(id){
   if(a.img&&a.img.startsWith('https://'))box.append(image(a.img));
   sheet(info,a.info);box.append(info,el('p',a.status+', épisode '+(a.seen||0)+(a.total?' sur '+a.total:'')));
   if(a.info?.synopsis)box.append(synopsis(a.info,store));
+  box.append(seasons(a.title));
   for(const [l,v] of [['Mon avis',a.note]])if(v)box.append(el('p',l+' : '+v));
   acts.append(button(a.fav?'♥ Retirer des favoris':'♡ Ajouter aux favoris',()=>{items[id].fav=!a.fav;store();detail(id)}));
   if(a.status!=='Terminé'){const more=button('+1 épisode',()=>{
