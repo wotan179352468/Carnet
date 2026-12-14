@@ -144,12 +144,13 @@ try{items=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){broken=true;$('msg'
 function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
 function button(text,fn){const b=el('button',text);b.type='button';b.onclick=fn;return b}
 function image(src,cls){const i=el('img',null,cls);i.src=src;i.alt='';return i}
-function store(){render();if(broken)return;try{localStorage.setItem(KEY,JSON.stringify(items))}catch(e){$('msg').textContent='Impossible d’enregistrer sur cet appareil.'}}
+function store(){setTimeout(sync,500);render();if(broken)return;try{localStorage.setItem(KEY,JSON.stringify(items))}catch(e){$('msg').textContent='Impossible d’enregistrer sur cet appareil.'}}
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/’/g,"'").toLowerCase();
 function stop(){seq++;clearTimeout(timer);$('sug').replaceChildren()}
 function show(list){
-  $('sug').replaceChildren(...list.map(s=>{
-    const b=button('',()=>{$('title').value=s.t;cover=s.img||'';meta=s.info||null;$('total').value=s.n||'';stop()});
+  $('sug').replaceChildren(...list.filter(x=>!x.sequel).map(s=>{
+    const b=button('',()=>{$('title').value=s.t;cover=s.img||'';meta=s.info||null;$('total').value=s.n||'';
+      chain(s.t).then(all=>{const tv=all.filter(isSeason),sum=tv.reduce((n,m)=>n+(m.episodes||0),0);if(sum&&$('title').value===s.t)$('total').value=sum}).catch(()=>{});stop()});
     if(s.img)b.append(image(s.img));b.append(s.t);return b}));
   if(list.more){const next=button('Suivant',async()=>{
     const n=seq;next.disabled=true;
@@ -159,11 +160,11 @@ function show(list){
 const author=m=>m.staff.edges.filter(e=>/^Original (Creator|Story)/.test(e.role)).map(e=>e.node.name.full).join(', ');
 async function search(text,page=1){
   const r=await fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({query:'query($s:String,$p:Int){Page(page:$p,perPage:12){pageInfo{hasNextPage} media(search:$s,type:ANIME,isAdult:false){title{romaji english native}synonyms description(asHtml:false) seasonYear nextAiringEpisode{episode airingAt} episodes duration averageScore genres studios(isMain:true){nodes{name}} staff(sort:RELEVANCE,perPage:8){edges{role node{name{full}}}} rankings{rank type allTime} coverImage{large}}}}',variables:{s:text,p:page}})});
+    body:JSON.stringify({query:'query($s:String,$p:Int){Page(page:$p,perPage:12){pageInfo{hasNextPage} media(search:$s,type:ANIME,isAdult:false){title{romaji english native}synonyms description(asHtml:false) seasonYear nextAiringEpisode{episode airingAt} episodes duration averageScore genres studios(isMain:true){nodes{name}} staff(sort:RELEVANCE,perPage:8){edges{role node{name{full}}}} rankings{rank type allTime} coverImage{large} relations{edges{relationType node{type format}}}}}}',variables:{s:text,p:page}})});
   const q=norm(text);
   const data=(await r.json()).data.Page;
   return Object.assign(data.media.map(m=>{const all=[m.title.english,m.title.romaji,...m.synonyms].filter(Boolean);
-    return {t:all.find(t=>norm(t).startsWith(q))||all[0],img:m.coverImage.large,n:m.episodes,next:m.nextAiringEpisode,names:[m.title.native,...all],info:{
+    return {t:all.find(t=>norm(t).startsWith(q))||all[0],img:m.coverImage.large,sequel:sequel(m),n:m.episodes,next:m.nextAiringEpisode,names:[m.title.native,...all],info:{
       native:m.title.native||'',alt:[m.title.romaji,m.title.english].filter(Boolean).join(' / '),year:m.seasonYear,synopsis:(m.description||'').replace(/<[^>]+>/g,''),author:author(m),studio:m.studios.nodes.map(x=>x.name).join(', '),episodes:m.episodes,duration:m.duration,
       score:m.averageScore,rank:(m.rankings.find(x=>x.type==='POPULAR'&&x.allTime)||{}).rank,genres:m.genres}}}),{text,page,more:data.pageInfo.hasNextPage});
 }
@@ -202,7 +203,7 @@ function sheet(box,i){
     if(!value)continue;
     const row=el('div',null,'tags');row.append(label+' : ',...value.split(', ').map(x=>link(x,kind+x)));box.append(row);
   }
-  const line=[i.episodes&&i.episodes+' épisodes',i.duration&&i.duration+' min'].filter(Boolean).join(' · ');
+  const line=[i.seasons>1&&i.seasons+' saisons',i.episodes&&i.episodes+' épisodes',i.duration&&i.duration+' min'].filter(Boolean).join(' · ');
   if(line)box.append(el('p',line));
   const pub=[i.score&&'Public : '+(i.score/10).toFixed(1).replace('.',',')+'/10',i.rank&&'#'+i.rank+' populaire'].filter(Boolean).join(' · ');
   if(pub)box.append(el('p',pub));
@@ -254,8 +255,8 @@ function synopsis(info,save){
 const chains=new Map();
 async function chain(title){
   const ask=async(v,arg,type)=>{
-    const r=await fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:'query($v:'+type+'){Media('+arg+':$v,type:ANIME){id title{romaji english} format seasonYear episodes coverImage{large} relations{edges{relationType node{id type}}}}}',variables:{v}})});
-    if(!r.ok)throw 0;return (await r.json()).data.Media;
+    const r=await fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:'query($v:'+type+'){Media('+arg+':$v,type:ANIME){id title{romaji english native} format seasonYear episodes coverImage{large} relations{edges{relationType node{id type}}}}}',variables:{v}})});
+    if(!r.ok)throw r.status;return (await r.json()).data.Media;
   };
   const found=new Map(), queue=[await ask(title,'search','String')], asked=new Set([queue[0].id]);
   while(queue.length){
@@ -267,10 +268,41 @@ async function chain(title){
   }
   return [...found.values()].sort((a,b)=>(a.seasonYear||9999)-(b.seasonYear||9999)||a.id-b.id);
 }
+const sequel=m=>!!m.relations?.edges.some(e=>e.relationType==='PREQUEL'&&e.node.type==='ANIME'&&['TV','ONA','TV_SHORT'].includes(e.node.format));
+const isSeason=m=>['TV','ONA','TV_SHORT'].includes(m.format);
+async function apply(id){
+  const a=items[id];
+  if(!a||!a.info||a.info.grouped)return false;
+  if(!chains.has(a.title))chains.set(a.title,chain(a.title));
+  let all;try{all=await chains.get(a.title)}catch(e){chains.delete(a.title);throw e}
+  const tv=all.filter(isSeason);
+  const titles=m=>Object.values(m.title).filter(Boolean).map(norm), season=x=>tv.findIndex(m=>titles(m).includes(norm(x.title)));
+  if(!items[id]||season(items[id])<0)return false;
+  const sum=tv.reduce((n,m)=>n+(m.episodes||0),0), count=tv.filter(m=>m.episodes).length||1;
+  const group=Object.keys(items).filter(k=>season(items[k])>=0).sort((p,q)=>season(items[p])-season(items[q]));
+  if(group.length>1&&!broken)try{if(!localStorage.getItem(KEY+'-avant-regroupement'))localStorage.setItem(KEY+'-avant-regroupement',JSON.stringify(items))}catch(e){return false}
+  const keep=items[group[0]], eps={}, cols=new Set();let seen=0, fav=false, note2=[];
+  for(const k of group){
+    const x=items[k], off=x.info?.seasons>1?0:tv.slice(0,season(x)).reduce((n,m)=>n+(m.episodes||0),0);
+    for(const [n,v] of Object.entries(x.eps||{}))eps[off+ +n]=v;
+    if(+x.seen>0)seen=Math.max(seen,off+ +x.seen);
+    fav=fav||x.fav;(x.cols||[]).forEach(c=>cols.add(c));if(x.note)note2.push(x.note);
+  }
+  Object.assign(keep,{eps,fav,cols:[...cols],seen:seen?String(seen):keep.seen,note:[...new Set(note2)].join(' / ')});
+  if(count>1){
+    keep.title=tv[0].title.english||tv[0].title.romaji;keep.img=tv[0].coverImage.large;keep.total=String(sum);
+    if(seen>=sum)keep.status='Terminé';else if(seen&&(keep.status==='Terminé'||keep.status==='À voir'))keep.status='En cours';
+  }
+  keep.info={...(keep.info||a.info),grouped:true,seasons:count,...(count>1?{episodes:sum}:{})};
+  group.slice(1).forEach(k=>delete items[k]);
+  store();return true;
+}
 function seasons(title){
   const box=el('div'),list=el('div',null,'info');box.append(el('p','Saisons et films de la série'),list);list.append(el('p','Recherche…'));
   if(!chains.has(title))chains.set(title,chain(title));
   chains.get(title).then(all=>{
+    const tv=all.filter(isSeason), sum=tv.reduce((n,m)=>n+(m.episodes||0),0);
+    if(sum)box.firstChild.textContent='Saisons et films : '+tv.length+(tv.length>1?' saisons, ':' saison, ')+sum+' épisodes au total';
     list.replaceChildren(...all.map(m=>{
       const name=m.title.english||m.title.romaji, row=el('div',null,'ep'), mine=()=>Object.values(items).some(a=>norm(a.title)===norm(name));
       const add=button(mine()?'Dans ta liste':'Ajouter',()=>{
@@ -279,7 +311,8 @@ function seasons(title){
         items[id]={title:name,status:'À voir',score:'',seen:'',total:String(m.episodes||''),note:'',at:Date.now(),img:m.coverImage.large,info:null,eps:{}};
         store();complete(id);add.textContent='Dans ta liste';add.disabled=true});
       add.disabled=mine();
-      row.append(el('span',[name,m.seasonYear,m.episodes&&m.episodes+' ép.',m.format==='MOVIE'&&'film'].filter(Boolean).join(' · ')),add);return row;
+      row.append(el('span',[name,m.seasonYear,m.episodes&&m.episodes+' ép.',m.format==='MOVIE'&&'film'].filter(Boolean).join(' · ')));
+      if(!isSeason(m))row.append(add);return row;
     }));
   }).catch(()=>{chains.delete(title);list.replaceChildren(el('p','Impossible de charger les saisons. Rouvre la fiche dans une minute.'))});
   return box;
@@ -300,6 +333,7 @@ function detail(id){
   sheet(info,a.info);box.append(info,el('p',a.status+', épisode '+(a.seen||0)+(a.total?' sur '+a.total:'')));
   if(a.info?.synopsis)box.append(synopsis(a.info,store));
   box.append(seasons(a.title));
+  apply(id).then(changed=>{if(changed&&$('eps').open&&$('epTitle').textContent===items[id]?.title)openEps(id)}).catch(()=>{});
   for(const [l,v] of [['Mon avis',a.note]])if(v)box.append(el('p',l+' : '+v));
   acts.append(button(a.fav?'♥ Retirer des favoris':'♡ Ajouter aux favoris',()=>{items[id].fav=!a.fav;store();detail(id)}));
   if(a.status!=='Terminé'){const more=button('+1 épisode',()=>{
@@ -440,7 +474,7 @@ function taste(){
   });
   return w;
 }
-const FIELDS='type isAdult title{romaji english native}synonyms description(asHtml:false) seasonYear nextAiringEpisode{episode airingAt} episodes duration averageScore genres studios(isMain:true){nodes{name}} staff(sort:RELEVANCE,perPage:8){edges{role node{name{full}}}} rankings{rank type allTime} coverImage{large}';
+const FIELDS='type isAdult title{romaji english native}synonyms description(asHtml:false) seasonYear nextAiringEpisode{episode airingAt} episodes duration averageScore genres studios(isMain:true){nodes{name}} staff(sort:RELEVANCE,perPage:8){edges{role node{name{full}}}} rankings{rank type allTime} coverImage{large} relations{edges{relationType node{type format}}}';
 function request(g,top,p){
   const kind=g.slice(0,2), s=g.slice(2), page='pageInfo{hasNextPage}';
   if(kind==='a:')return {query:'query($s:String,$p:Int){Staff(search:$s){r:staffMedia(page:$p,perPage:50,type:ANIME,sort:POPULARITY_DESC){'+page+' media:nodes{'+FIELDS+'}}}}',variables:{s,p}};
@@ -466,7 +500,7 @@ async function discover(g,page=1){
     if(!r.ok)throw 0;
     const json=(await r.json()).data, data=json.Page||(json.Staff||json.Studio).r;
     const wanted=g&&g!=='all'&&g[1]!==':'?g.split('|'):[];
-    const media=data.media.filter(x=>!x.isAdult&&x.type!=='MANGA'&&wanted.every(t=>x.genres.includes(t))&&fits($('dflt').value,x.episodes,x.seasonYear));
+    const media=data.media.filter(x=>!x.isAdult&&x.type!=='MANGA'&&!sequel(x)&&wanted.every(t=>x.genres.includes(t))&&fits($('dflt').value,x.episodes,x.seasonYear));
     if(n!==ticket)return;
     const owned=new Set(Object.values(items).flatMap(a=>[a.title,a.info?.native]).filter(Boolean).map(norm));
     const fit=m=>m.genres.reduce((t,x)=>t+(w[x]||0),0)/(m.genres.length||1);
@@ -543,6 +577,17 @@ render();go('home');
     await new Promise(r=>setTimeout(r,1000));
   }
 })();
+let syncing=false;
+const tried=new Set(), wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function sync(){
+  if(syncing)return;syncing=true;
+  let id;
+  while((id=Object.keys(items).find(k=>!tried.has(k)&&items[k].info&&!items[k].info.grouped))){
+    try{await apply(id);tried.add(id);await wait(3000)}catch(e){if(e===404)tried.add(id);else await wait(60000)}
+  }
+  syncing=false;
+}
+sync();
 </script>
 </body>
 </html>
