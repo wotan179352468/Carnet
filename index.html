@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mon carnet d’anime</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap');
@@ -62,6 +62,53 @@ details>summary{cursor:pointer;font-weight:600;padding:8px 0}
 .bar{display:grid;grid-template-columns:120px 1fr 44px;gap:8px;align-items:center;margin:5px 0;max-width:640px}
 .bar i{display:block;height:10px;border-radius:5px;background:var(--acc);width:var(--w)}
 .bar em{font-style:normal;color:var(--mute);text-align:right}
+/* adaptation-ecrans */
+img{max-width:100%}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+button,select,input{touch-action:manipulation}
+main{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+input,select{min-height:44px}
+.box input{min-height:0;width:20px;height:20px;flex:none}
+.stars{white-space:nowrap}
+.stars button{min-width:36px;min-height:44px}
+.box{max-height:45vh}
+
+
+@media(max-width:699px){
+  main{padding-top:calc(12px + env(safe-area-inset-top,0px));padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
+  nav{gap:0;padding-left:2px;padding-right:2px}
+  nav button{min-width:0;min-height:48px;padding:6px 1px;font-size:.75rem}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:18px 10px}
+  #hfilters,#dfilters{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+  #hfilters select,#dfilters select{width:100%}
+  #tabs,#dmodes{flex-wrap:nowrap;overflow-x:auto;padding:4px}
+  .pill{flex:none;min-height:44px}
+  #random{width:100%}
+  .tiles{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+  .bar{grid-template-columns:96px 1fr 52px;font-size:.85rem}
+  #f .row button{flex:1}
+
+  
+  dialog{width:100%;max-width:100%;height:100%;height:100dvh;max-height:100%;max-height:100dvh;margin:0;border-radius:0;padding-top:calc(18px + env(safe-area-inset-top,0px))}
+  #cardTop>img{display:block;margin:0 auto 12px}
+  #cardTop .row button{flex:1 1 140px}
+}
+
+
+#card>.row:last-child{position:sticky;bottom:-18px;margin:12px -18px -18px;padding:10px 18px calc(10px + env(safe-area-inset-bottom,0px));background:var(--card);border-top:1px solid var(--line)}
+#cardClose{flex:1}
+
+
+@media(min-width:700px){
+  .grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+  dialog{width:min(640px,90vw)}
+}
+
+
+@media(min-width:1100px){
+  .grid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:26px 16px}
+  dialog{width:720px}
+}
 </style>
 </head>
 <body>
