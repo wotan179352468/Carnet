@@ -17,8 +17,8 @@ button:hover{background:#41414a}button:active{transform:scale(.96)}button:disabl
 nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;gap:4px;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));background:#141417;border-top:1px solid var(--line)}
 nav button{flex:1;background:none;color:var(--mute)}
 @media(min-width:700px){nav{position:sticky;top:0;bottom:auto;border:0;background:var(--bg);padding:8px 0}nav button{flex:none;padding:8px 20px}main{padding-bottom:32px}}
-form{display:grid;gap:10px;background:var(--card);padding:16px;border-radius:10px;max-width:560px}
-form input,form select,form textarea{background:var(--bg);width:100%}
+form{display:grid;gap:10px;background:var(--glass,#161b2ee0);border:1px solid var(--edge,#3a4263);padding:16px;border-radius:10px;max-width:560px}
+form input,form select,form textarea{background:var(--glass,#161b2ee0);width:100%}
 label{font-size:.85rem;color:var(--mute)}
 #sug button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;margin-top:4px}
 #sug img{width:32px;height:46px;object-fit:cover}
@@ -140,8 +140,6 @@ button:hover:not(:disabled),input:hover,select:hover{background-color:#242b45;bo
 input:focus,select:focus,textarea:focus,button:active:not(:disabled){border-color:var(--sak);box-shadow:0 0 14px #f2a7c366}
 .pill[aria-pressed=true]{position:relative;background:#2a1f33;border-color:var(--sak);color:#f5f5f6;box-shadow:0 0 14px #f2a7c366}
 .pill[aria-pressed=true]::before{content:none}
-.main,.danger,#random,#q{--c:linear-gradient(#8b95c0,#8b95c0)}
-.main,#random{background-image:var(--c),var(--c),var(--c),var(--c),var(--c),var(--c),var(--c),var(--c);background-repeat:no-repeat;background-size:9px 1px,1px 9px,9px 1px,1px 9px,9px 1px,1px 9px,9px 1px,1px 9px;background-position:4px 4px,4px 4px,calc(100% - 4px) 4px,calc(100% - 4px) 4px,4px calc(100% - 4px),4px calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) calc(100% - 4px)}
 .grid .pic,nav button,.sims button,.stars button{background-color:transparent;box-shadow:none}
 nav{background:var(--glass);border:1px solid var(--edge)}
 nav button{position:relative;border:1px solid transparent;border-radius:10px}
