@@ -7,14 +7,16 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&amp;display=swap">
+<link rel="preconnect" href="https://graphql.anilist.co" crossorigin>
+<link rel="preconnect" href="https://s4.anilist.co">
 <link rel="stylesheet" href="css/style.css">
 <link rel="icon" type="image/png" href="assets/images/favicon.png">
 </head>
 <body>
-<div id="bg" aria-hidden="true"><img id="bg-img" src="assets/images/fond.jpg" alt=""></div>
+<div id="bg" aria-hidden="true"><img id="bg-img" src="assets/images/fond.webp" alt=""></div>
 <main>
 <h1 class="logo"><img id="logo-img" src="assets/images/titre.webp" alt="Mon carnet d’animé" width="1234" height="424"></h1>
-<nav>
+<nav aria-label="Navigation principale">
   <button data-v="home" id="nav-home">
     <svg class="nav-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4a2 2 0 0 1 2-2h12v18H7a2 2 0 0 0-2 2z"/><path d="M5 20V4"/></svg>
     <span class="nav-label">Mon carnet</span>
@@ -37,6 +39,7 @@
   </button>
 </nav>
 <p id="msg" role="status"></p>
+<div id="pages">
 <section id="v-home">
 <div class="row"><input id="q" type="search" placeholder="Chercher dans mon carnet" aria-label="Chercher"><select id="sort" aria-label="Trier"><option value="at">Récents</option><option value="score">Mieux notés</option><option value="title">De A à Z</option></select></div>
 <div class="row" id="hfilters"></div>
@@ -62,7 +65,8 @@
 <div class="row"><button class="main" id="save">Ajouter</button><button type="button" id="cancel">Annuler</button></div>
 </form>
 </section>
-<dialog id="card" aria-label="Fiche"><div id="cardTop"></div><div id="cardSim"></div><div id="cardEps"></div><div class="row"><button id="cardClose">Fermer</button></div></dialog>
+</div>
+<dialog id="card" aria-label="Fiche"><p id="cardMsg" class="sr-only" role="status"></p><div id="cardTop"></div><div id="cardSim"></div><div id="cardEps"></div><div class="row"><button id="cardClose">Fermer</button></div></dialog>
 </main>
 <script src="js/script.js"></script>
 </body>
